@@ -67,7 +67,6 @@
       ${sr ? `<span class="k">${IC.repeat}</span><span>${esc(C.series.ruleText(sr.rule, sr.from))} \u00b7 ${esc(C.series.endsText(sr.ends))}</span>` : ''}
       <span class="k">${fx ? IC.lock : IC.swap}</span><span>${fx ? 'Fixed' : 'Flexible'}</span>
     </div>`;
-    if (q.unmet && q.unmet.length) h += `<div class="runmet"><span class="warn">!</span><span>${q.unmet.map(esc).join('<br>')}</span></div>`;
     if (st === 'pending') h += `<div class="racts">
       <span class="rb2 pri" data-rv="done">${IC.check}Done <span class="kb">D</span></span>
       <span class="rb2${fx ? ' dis' : ''}" data-rv="partial"${dis ? ` title="${dis}"` : ''}>${IC.half}Partially Done \u25be <span class="kb">H</span></span>
@@ -95,13 +94,16 @@
     if (it.occ) C.series.change(it, 'this', { s: slot[0], e: slot[1] }); else { r.s = slot[0]; r.e = slot[1]; }
     adjustSchedule(`Moved \u201c${esc(it.title)}\u201d to ${range(slot[0], slot[1])}`);
   }
-  function adjustSchedule(msg, after) {
+  // the change is checked and saved now; only the redraw waits
+  function adjustSchedule(msg, after, quiet) {
     A().closeAll();
+    const res = C.solver.commit(), moved = res.moved;
+    if (!res.ok) { C.view.focusRef = null; render(); if (!quiet) C.ui.toast(res.msg, 9000); return res; }
     setTimeout(() => {
-      const moved = C.solver.replan();
       render();
       if (after) after(moved); else C.ui.toast(`${msg ? msg + ' \u00b7 ' : ''}Schedule adjusted${moved ? ` \u00b7 ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}`, 4500);
     }, 400);
+    return res;
   }
 
   // ---------- Partially Done / Postpone menus under their buttons (same steps as the actions menu) ----------

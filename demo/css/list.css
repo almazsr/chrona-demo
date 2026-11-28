@@ -74,12 +74,9 @@
 .cx .lrow:hover .rb { color:#5b6878; }
 .cx .lrow .rb:hover { background:#eef1f5; color:#1d2633; }
 .cx .lrow .rb.del:hover { color:#c0392b; background:#fdecec; }
-.cx .lrow .warn { flex-shrink:0; width:16px; height:16px; border-radius:50%; background:#e5484d; color:#fff; font-weight:800; font-size:11px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
 .cx .lrow.done .tt { text-decoration:line-through; text-decoration-color:rgba(29,38,51,.55); color:#8a96a6; }
 .cx .lrow.done .pe, .cx .lrow.done .du, .cx .lrow.done .cdot, .cx .lrow.done .lk { opacity:.6; }
-.cx .lrow.bad { background:#fff5f5; box-shadow:inset 3px 0 0 #e5484d; }
 .cx .lrow.sel, .cx .lrow.sel:hover { background:#eaf4fd; box-shadow:inset 0 0 0 1.5px #8ec5f5; border-radius:6px; }
-.cx .lrow.bad.sel { box-shadow:inset 3px 0 0 #e5484d, inset 0 0 0 1.5px #8ec5f5; }
 .cx .lrow.tbd { opacity:.4; pointer-events:none; } .cx .lrow.tbd .tt { text-decoration:line-through; }
 .cx .lrow.moved { animation:cxrow 1.6s ease-out 1; }
 .cx .lrow.appear { animation:cxrowin .6s ease-out 1; }

@@ -3,8 +3,8 @@
   const { $, $$, esc, at, D, hm, wd, p2, dayOf, dateOf, dow, fmtDay, fmtWhen, endLabel, range, fmtDur, parseDur, toLocal, fromLocal, PRN, DEF_PR, prName, prLabel, parsePr, parseWhen, isHuman, whenLabel, humanWhen, placeText, norm, clip, subtract, WDS } = C;
   const IC = C.icons, S = C.store.state;
 
-  // screen hooks (C.view): render(animated), adjust(msg, after), openForm(mode, it, values), moveResize(act, it), showLink(first, ref), closePop(), closeDD(), focusRef, onTbd
-  const defaultView = () => ({ render() {}, adjust(msg, after) { const moved = C.solver.replan(); C.view.render(true); if (after) after(moved); else C.ui.toast(`${msg ? msg + ' \u00b7 ' : ''}Schedule adjusted${moved ? ` \u00b7 ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}`); } });
+  // screen hooks (C.view): render(animated), adjust(msg, after, quiet) -> { ok, moved, msg }, openForm(mode, it, values), moveResize(act, it), showLink(first, ref), closePop(), closeDD(), focusRef, onTbd
+  const defaultView = () => ({ render() {}, adjust(msg, after, quiet) { const res = C.solver.commit(), moved = res.moved; if (!res.ok) C.view.focusRef = null; C.view.render(true); if (!res.ok) { if (!quiet) C.ui.toast(res.msg, 9000); return res; } if (after) after(moved); else C.ui.toast(`${msg ? msg + ' \u00b7 ' : ''}Schedule adjusted${moved ? ` \u00b7 ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}`); return res; } });
   C.view = defaultView();
   // every action changes the state first, then redraws: save in between so a reload keeps it
   const rerender = animated => { C.store.save(); C.view.render(animated); };
@@ -143,7 +143,7 @@
     if (r.occ) { const sr = C.series.find(r.sid), x = C.series.exOf(sr, r.day); x.done = true; if (!sr.fixed && !x.pinned) { x.s = it.s; x.e = it.e; } return; }
     if (S.tasks.includes(r)) {
       const p = S.placement[r.id], j = p.keys.indexOf(it.key), [s, e] = p.pieces[j];
-      S.locked.push({ id: it.key, title: r.title, cat: r.cat, s, e, done: true, part: p.labels ? p.labels[j] : null, pr: r.pr, dl: r.dl, net: r.net, unmet: p.unmet && p.unmet.length ? [...p.unmet] : null });
+      S.locked.push({ id: it.key, title: r.title, cat: r.cat, s, e, done: true, part: p.labels ? p.labels[j] : null, pr: r.pr, dl: r.dl, net: r.net });
       p.pieces.splice(j, 1); p.keys.splice(j, 1); if (p.labels) p.labels.splice(j, 1);
       r.dur -= e - s;
       if (!p.pieces.length || r.dur <= 0) { S.tasks = S.tasks.filter(x => x !== r); delete S.placement[r.id]; }
@@ -184,7 +184,7 @@
   function partialDone(it, remaining, net) {
     markDone(it);
     const nt = { id: ++S.seq, title: it.title, cat: it.cat, dur: remaining, pr: it.pr ?? DEF_PR, net, dl: it.dl ?? null, partOf: it.ref };
-    S.tasks.push(nt); rerender();
+    S.tasks.push(nt);
     C.view.adjust(null, () => {
       const p = S.placement[nt.id], first = p && p.pieces[0];
       C.ui.toast(`Partially done \u201c${esc(it.title)}\u201d \u00b7 ${fmtDur(remaining)} left, postponed ${postponeLabel(net)} \u00b7 now ${first ? placeText(first[0]) : 'not scheduled'}${showLink(first, nt)}`, 6000);
@@ -250,29 +250,31 @@
     if (S.tasks.includes(t)) return { title: t.title, cat: t.cat, dur: fmtDur(t.dur), pr: t.pr, fixed: false, net: t.net != null ? toLocal(t.net).replace('T', ' ') : '', dl: t.dl != null ? toLocal(t.dl).replace('T', ' ') : '' };
     return { title: t.title, cat: t.cat, dur: fmtDur(t.e - t.s), pr: t.pr ?? DEF_PR, fixed: true, start: toLocal(t.s) };
   }
-  function commitForm(data, old) {
+  // returns { ok, msg }; with quiet the caller shows a rejection itself (the form keeps it open for correction)
+  function commitForm(data, old, quiet) {
     let done = false;
     if (old) { done = !!old.done; S.fixed = S.fixed.filter(x => x !== old); S.locked = S.locked.filter(x => x !== old); S.tasks = S.tasks.filter(x => x !== old); delete S.placement[old.id]; }
-    if (data.rep) { const sr = C.series.create(data); C.view.adjust(`${old ? 'Updated' : 'Created'} \u201c${esc(data.title)}\u201d \u00b7 ${esc(C.series.ruleText(sr.rule, sr.from))}`); return; }
+    if (data.rep) { const sr = C.series.create(data); return C.view.adjust(`${old ? 'Updated' : 'Created'} \u201c${esc(data.title)}\u201d \u00b7 ${esc(C.series.ruleText(sr.rule, sr.from))}`, null, quiet); }
     let obj;
     if (data.fixed) { obj = { id: old && S.fixed.includes(old) ? old.id : C.store.id('f'), title: data.title, cat: data.cat, s: data.start, e: data.start + data.dur, pr: data.pr, done }; S.fixed.push(obj); if (C.view.showWeekOf) C.view.showWeekOf(dayOf(data.start)); }
     else { obj = { id: old && old.dur != null ? old.id : C.store.id('t'), title: data.title, dur: data.dur, cat: data.cat, pr: data.pr, net: data.net, dl: data.dl, order: old && old.order != null ? old.order : ++S.seq }; S.tasks.push(obj); }
     C.view.focusRef = obj;
-    C.view.adjust(`${old ? 'Updated' : 'Created'} \u201c${esc(data.title)}\u201d`);
+    const res = C.view.adjust(`${old ? 'Updated' : 'Created'} \u201c${esc(data.title)}\u201d`, null, quiet);
+    return res;
   }
-  function editOcc(it, data, scope) {
+  function editOcc(it, data, scope, quiet) {
     const sr = C.series.find(it.occ.sid), day = it.occ.day;
     if (!data.rep && scope !== 'this') {
       // repeat removed: the series stops, this time block stays as a single one
       C.series.stopFrom(sr, day);
-      commitForm({ ...data, start: data.fixed ? data.start : null }, null); return;
+      return commitForm({ ...data, start: data.fixed ? data.start : null }, null, quiet);
     }
     const ch = { title: data.title, cat: data.cat, dur: data.dur, pr: data.pr };
     if (data.fixed) { ch.s = data.start; ch.e = data.start + data.dur; }
     if (scope !== 'this' && data.rep) { ch.rule = C.series.ruleOf(data.rep, day); ch.ends = data.rep.ends; }
     if (scope === 'this' && !data.fixed) delete ch.s;
     C.series.change(it, scope, ch);
-    C.view.adjust(`Updated ${C.series.scopeWord(scope)} of \u201c${esc(data.title)}\u201d`);
+    return C.view.adjust(`Updated ${C.series.scopeWord(scope)} of \u201c${esc(data.title)}\u201d`, null, quiet);
   }
 
   function onDrop(dd) {

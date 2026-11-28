@@ -28,10 +28,10 @@
         // a short card grows to a readable height only if nothing starts right after it; otherwise it stays compact
         const next = list.reduce((m, o) => (o !== it && o.s >= it.e ? Math.min(m, o.s) : m), Infinity);
         const real = (Math.min(it.e, (d + 1) * D) - it.s) / 60 * PXH - 2, room = (Math.min(next, (d + 1) * D) - it.s) / 60 * PXH - 2;
-        const top = (it.s - d * D) / 60 * PXH, hgt = Math.max(real, Math.min(MIN_H, room)), bad = it.unmet && it.unmet.length;
-        const cls = ['blk', hgt < 15 ? 'tiny' : '', it.n > 1 ? 'narrow' : '', it.e - it.s < 60 ? 'short' : '', it.e <= now ? 'past' : '', it.done ? 'done' : '', it.kind === 'fixed' ? 'fixed' : '', bad ? 'bad' : '', A().isTbd(it) ? 'tbd' : ''].filter(Boolean).join(' ');
+        const top = (it.s - d * D) / 60 * PXH, hgt = Math.max(real, Math.min(MIN_H, room));
+        const cls = ['blk', hgt < 15 ? 'tiny' : '', it.n > 1 ? 'narrow' : '', it.e - it.s < 60 ? 'short' : '', it.e <= now ? 'past' : '', it.done ? 'done' : '', it.kind === 'fixed' ? 'fixed' : '', A().isTbd(it) ? 'tbd' : ''].filter(Boolean).join(' ');
         h += `<div class="${cls}" data-k="${esc(it.key)}" title="${esc(it.title)} \u00b7 ${hm(it.s)}\u2013${endLabel(it.s, it.e)}" style="top:${top}px;height:${hgt}px;left:calc(${it.lane * 100 / it.n}% + 2px);width:calc(${100 / it.n}% - 4px);background:${C.catOf(it.cat).color}">`
-          + `<span class="tt">${esc(it.title)}${it.part ? ` \u00b7 ${it.part}` : ''}</span>${it.occ ? IC.repeatCard : ''}${it.kind === 'fixed' ? IC.lockCard : ''}${bad ? '<span class="warn" data-warn="1" title="Unmet constraints">!</span>' : ''}<span class="rz" data-rz="1"></span></div>`;
+          + `<span class="tt">${esc(it.title)}${it.part ? ` \u00b7 ${it.part}` : ''}</span>${it.occ ? IC.repeatCard : ''}${it.kind === 'fixed' ? IC.lockCard : ''}<span class="rz" data-rz="1"></span></div>`;
       }
       if (d === today) h += `<div class="now" style="top:${(now - d * D) / 60 * PXH}px"></div>`;
       h += '</div>';
@@ -51,37 +51,35 @@
       requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = 'transform .7s cubic-bezier(.2,.8,.2,1)'; b.style.transform = ''; b.classList.add('moved'); }));
     });
   }
-  function adjustSchedule(msg, after) {
+  // the change is checked and saved now; only the animation waits
+  function adjustSchedule(msg, after, quiet) {
     A().closeAll();
+    const res = C.solver.commit(), moved = res.moved;
+    if (!res.ok) { C.view.focusRef = null; render(); if (!quiet) C.ui.toast(res.msg, 9000); return res; }
     $('#cx-progress', root).classList.add('on');
     $('#cx-progress', root).title = 'Adjusting schedule\u2026';
     setTimeout(() => {
-      const moved = C.solver.replan();
       renderAnimated(); $('#cx-progress', root).classList.remove('on');
       if (after) after(moved); else C.ui.toast(`${msg ? msg + ' \u00b7 ' : ''}Schedule adjusted${moved ? ` \u00b7 ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}`);
     }, 700);
+    return res;
   }
 
   // ---------- details popup ----------
   function constraintsOf(it) { return [it.net != null && it.kind === 'flex' ? `not earlier than ${fmtWhen(it.net)}` : '', it.dl != null && it.kind === 'flex' ? `deadline ${fmtWhen(it.dl)}` : ''].filter(Boolean).join(', '); }
-  function openDetails(key, anchor, warnOnly) {
+  function openDetails(key, anchor) {
     const it = byKey(key); if (!it) return;
     A().closeMenu();
     const t = it.ref, fx = it.kind === 'fixed', cat = C.catOf(it.cat), p = pop();
-    if (warnOnly) {
-      p.innerHTML = `<span class="ib x" data-close="1">\u2715</span><h6><i style="background:${cat.color}"></i>${esc(it.title)}</h6><div style="font-weight:600;color:#b4232a">Unmet constraints</div><ul class="wlist">${it.unmet.map(u => `<li>${esc(u)}</li>`).join('')}</ul><div class="muted" style="margin-top:6px">Chrona placed it as close as it could. Edit, postpone, or free up time to fix this.</div>`;
-    } else {
-      const cons = constraintsOf(it), sr = it.occ ? C.series.find(it.occ.sid) : null;
-      p.innerHTML = `<span class="ib x" data-close="1" title="Close">\u2715</span>
-        <h6${it.done ? ' class="done"' : ''}><span class="dcb${it.done ? ' on' : ''}" data-done="${esc(key)}" role="checkbox" aria-checked="${!!it.done}" title="${it.done ? 'Mark as not done' : 'Mark as done'}"></span><i style="background:${cat.color}"></i><span class="dt">${esc(it.title)}</span></h6>
-        <div class="row"><span class="k">\u25cf</span>${esc(cat.name)} \u00b7 ${esc(prLabel(it.pr))}</div>
-        <div class="row"><span class="k">${IC.clock}</span>${range(it.s, it.e)}${it.part ? ` \u00b7 part ${it.part.replace('/', ' of ')}${S.tasks.includes(t) ? ` (${fmtDur(t.dur)} left in total)` : ''}` : ''}</div>
-        <div class="row"><span class="k">${fx ? IC.lock : IC.swap}</span>${fx ? `Fixed${cat.fixed ? ' (fixed category)' : ''}` : 'Flexible: Chrona may move it'}</div>
-        ${cons ? `<div class="row"><span class="k">${IC.deadline}</span>${esc(cons)}</div>` : ''}
-        ${sr ? `<div class="row"><span class="k">${IC.repeat}</span>${esc(C.series.ruleText(sr.rule, sr.from))} \u00b7 ${esc(C.series.endsText(sr.ends))}</div>` : ''}
-        ${it.unmet && it.unmet.length ? `<div class="row" style="color:#b4232a"><span class="k">!</span>${esc(it.unmet[0])}</div>` : ''}
-        <div class="acts"><span class="b" data-act="edit" data-k="${esc(key)}">Edit</span><span class="b danger" data-act="delete" data-k="${esc(key)}">Delete</span><span class="b" data-acts="${esc(key)}">Actions \u25be</span></div>`;
-    }
+    const cons = constraintsOf(it), sr = it.occ ? C.series.find(it.occ.sid) : null;
+    p.innerHTML = `<span class="ib x" data-close="1" title="Close">\u2715</span>
+      <h6${it.done ? ' class="done"' : ''}><span class="dcb${it.done ? ' on' : ''}" data-done="${esc(key)}" role="checkbox" aria-checked="${!!it.done}" title="${it.done ? 'Mark as not done' : 'Mark as done'}"></span><i style="background:${cat.color}"></i><span class="dt">${esc(it.title)}</span></h6>
+      <div class="row"><span class="k">\u25cf</span>${esc(cat.name)} \u00b7 ${esc(prLabel(it.pr))}</div>
+      <div class="row"><span class="k">${IC.clock}</span>${range(it.s, it.e)}${it.part ? ` \u00b7 part ${it.part.replace('/', ' of ')}${S.tasks.includes(t) ? ` (${fmtDur(t.dur)} left in total)` : ''}` : ''}</div>
+      <div class="row"><span class="k">${fx ? IC.lock : IC.swap}</span>${fx ? `Fixed${cat.fixed ? ' (fixed category)' : ''}` : 'Flexible: Chrona may move it'}</div>
+      ${cons ? `<div class="row"><span class="k">${IC.deadline}</span>${esc(cons)}</div>` : ''}
+      ${sr ? `<div class="row"><span class="k">${IC.repeat}</span>${esc(C.series.ruleText(sr.rule, sr.from))} \u00b7 ${esc(C.series.endsText(sr.ends))}</div>` : ''}
+      <div class="acts"><span class="b" data-act="edit" data-k="${esc(key)}">Edit</span><span class="b danger" data-act="delete" data-k="${esc(key)}">Delete</span><span class="b" data-acts="${esc(key)}">Actions \u25be</span></div>`;
     const r = anchor.getBoundingClientRect(), cr = $('#cx-app').getBoundingClientRect();
     p.hidden = false;
     let x = r.right + 8; if (x - cr.left + p.offsetWidth > cr.width - 6) x = r.left - p.offsetWidth - 8;
@@ -95,7 +93,7 @@
     const close = () => { ov.hidden = true; ov.innerHTML = ''; ov.classList.remove('light'); clearGhost(); };
     C.form.mount(ov, {
       mode, occ: it && it.occ ? it.occ : null, values: it ? A().valuesOf(it) : values, onCancel: close,
-      onSave: (data, scope) => { close(); if (it && it.occ) A().editOcc(it, data, scope); else A().commitForm(data, it ? it.ref : null); },
+      onSave: (data, scope) => { const res = it && it.occ ? A().editOcc(it, data, scope, true) : A().commitForm(data, it ? it.ref : null, true); if (res && !res.ok) return res.text; close(); },
     });
   }
 
@@ -124,7 +122,7 @@
       e.preventDefault();
       return;
     }
-    if (e.button !== 0 || e.target.closest('[data-warn]')) return;
+    if (e.button !== 0) return;
     const it = byKey(blk.dataset.k); if (!it || A().isTbd(it)) return;
     drag = { pointerId: e.pointerId, blk, it, resize: !!e.target.closest('[data-rz]'), x0: e.clientX, y0: e.clientY, grabDy: e.clientY - blk.getBoundingClientRect().top, started: false, s: it.s, e: it.e };
   }
@@ -218,7 +216,6 @@
     const done = e.target.closest('#cx-pop [data-done]'); if (done) { const k = done.dataset.done; A().toggleDone(k); const b = $(`#cx-grid .blk[data-k="${CSS.escape(k)}"]`, root); if (b) openDetails(k, b); return; }
     const acts = e.target.closest('#cx-pop [data-acts]'); if (acts) { const r = acts.getBoundingClientRect(); A().openMenu(acts.dataset.acts, r.left, r.bottom + 4, true); return; }
     const act = e.target.closest('#cx-pop [data-act]'); if (act) { pop().hidden = true; A().runAction(act.dataset.act, act.dataset.k); return; }
-    const warn = e.target.closest('#cx-grid [data-warn]'); if (warn) { openDetails(warn.closest('.blk').dataset.k, warn.closest('.blk'), true); return; }
     const blk = e.target.closest('#cx-grid .blk'); if (blk) { openDetails(blk.dataset.k, blk); return; }
     if (e.target.closest('#cx-pop')) return;
     if (!e.target.closest('.hdr')) A().closeAll();

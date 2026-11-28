@@ -57,8 +57,8 @@
   const MORE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.5" cy="8" r="1.4"/></svg>';
   const RB = (a, icon, tip, cls = '') => `<button class="rb${cls}" data-ract="${a}" data-tip="${tip}">${icon}</button>`;
   function rowHtml(it) {
-    const bad = it.unmet && it.unmet.length, pn = prName(it.pr);
-    const cls = ['lrow', it.done ? 'done' : '', bad ? 'bad' : '', C.actions.isTbd(it) ? 'tbd' : '', !$('#cx-cmenu').hidden && $('#cx-cmenu').dataset.k === it.key ? 'sel' : ''].filter(Boolean).join(' ');
+    const pn = prName(it.pr);
+    const cls = ['lrow', it.done ? 'done' : '', C.actions.isTbd(it) ? 'tbd' : '', !$('#cx-cmenu').hidden && $('#cx-cmenu').dataset.k === it.key ? 'sel' : ''].filter(Boolean).join(' ');
     const pc = prCell(it.pr);
     return `<div class="${cls}" data-k="${it.key}" data-s="${it.s}">`
       + `<span class="cb${it.done ? ' on' : ''}" data-cb="1" title="${it.done ? 'Mark as not done' : 'Mark as done'}"></span>`
@@ -67,7 +67,6 @@
       + `<span class="tt">${esc(it.title)}</span><span class="du">(${fmtDur(it.e - it.s)})</span>${it.part ? `<span class="pt">· part ${it.part}</span>` : ''}`
       + (it.kind === 'fixed' ? `<span class="lk" title="Fixed">${IC.lock}</span>` : '')
       + (pc ? `<span class="pe" title="Priority: ${esc(pn ? `${pn} (${it.pr})` : it.pr)}">${pc}</span>` : '')
-      + (bad ? '<span class="warn" data-warn="1" title="Unmet constraints">!</span>' : '')
       + `<span class="gap"></span><span class="rbs">${RB('edit', IC.edit, 'Edit')}${RB('delete', IC.trash, 'Delete', ' del')}${RB('more', MORE, 'Actions')}</span></div>`;
   }
 
@@ -138,28 +137,24 @@
     collapsed = new Set([...collapsed].filter(k => !k.startsWith(groupBy + ':')));
     render(); focusRows(ref);
   }
-  function adjustSchedule(msg, after) {
+  // the change is checked and saved now; only the animation waits
+  function adjustSchedule(msg, after, quiet) {
     C.actions.closeAll();
+    const res = C.solver.commit(), moved = res.moved;
+    if (!res.ok) { C.view.focusRef = null; render(); if (!quiet) C.ui.toast(res.msg, 9000); return res; }
     const progress = $('#cx-progress', root);
     progress.classList.add('on');
     setTimeout(() => {
-      const moved = C.solver.replan();
       if (!progress.isConnected) { C.refresh(); return; }
       missingRef = null; renderAnimated(); progress.classList.remove('on');
       if (after) after(moved); else C.ui.toast(`${msg ? msg + ' · ' : ''}Schedule adjusted${moved ? ` · ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}${missingRef ? ' · hidden by filters <span data-reveal="1">Show</span>' : ''}`, missingRef ? 6000 : 3200);
     }, 700);
+    return res;
   }
 
 
-  // ---------- unmet constraints popover ----------
+  // ---------- shared popover ----------
   const pop = () => $('#cx-pop');
-  function openDetails(key, anchor) {
-    const it = C.actions.byKey(key); if (!it || !it.unmet) return;
-    C.actions.closeMenu();
-    pop().innerHTML = `<span class="ib x" data-close="1">✕</span><h6><i style="background:${C.catOf(it.cat).color}"></i>${esc(it.title)}</h6><div style="font-weight:600;color:#b4232a">Unmet constraints</div><ul class="wlist">${it.unmet.map(u => `<li>${esc(u)}</li>`).join('')}</ul><div class="muted" style="margin-top:6px">Chrona placed it as close as it could. Edit, postpone, or free up time to fix this.</div>`;
-    const r = anchor.getBoundingClientRect();
-    C.ui.placeAt(pop(), r.left - 8, r.bottom + 6);
-  }
   const closePop = () => { pop().hidden = true; };
 
 
@@ -207,7 +202,7 @@
     const close = silent => { form = null; fhEl = null; if (!silent) render(); };
     C.form.mount(host, {
       mode, occ: it && it.occ ? it.occ : null, values: it ? C.actions.valuesOf(it) : (values || {}), onCancel: () => close(),
-      onSave: (data, scope) => { close(true); if (it && it.occ) C.actions.editOcc(it, data, scope); else C.actions.commitForm(data, it ? it.ref : null); },
+      onSave: (data, scope) => { const res = it && it.occ ? C.actions.editOcc(it, data, scope, true) : C.actions.commitForm(data, it ? it.ref : null, true); if (res && !res.ok) return res.text; close(true); },
     });
     render();
     setTimeout(() => host.scrollIntoView({ block: 'nearest' }), 40);
@@ -230,7 +225,6 @@
       else C.actions.runAction(a, k);
       return;
     }
-    const warn = e.target.closest('.lrow [data-warn]'); if (warn) { openDetails(warn.closest('.lrow').dataset.k, warn); return; }
     const gh = e.target.closest('[data-grp]'); if (gh) { const k = gh.dataset.grp; collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); C.actions.closeAll(); render(); return; }
     if (e.target.closest('[data-addrow]')) { openForm('new', null, {}); return; }
     if (e.target.closest('#cx-pop')) return;

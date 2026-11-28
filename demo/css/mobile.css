@@ -53,11 +53,9 @@
   .cx .quick { flex: 1 1 160px; }
   .cx .scr-calendar .blk .lk,
   .cx .scr-calendar .blk .rp,
-  .cx .scr-calendar .blk .warn { display: none; }
   .cx .scr-calendar .grid { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   /* outline is drawn on the border box, so it also covers the category stripe on the left */
-  .cx .scr-calendar .blk:is(.fixed, .bad) { outline: 1.5px solid #49515e; outline-offset: -1.5px; }
-  .cx .scr-calendar .blk.bad { outline-color: #e5484d; box-shadow: none; }
+  .cx .scr-calendar .blk.fixed { outline: 1.5px solid #49515e; outline-offset: -1.5px; }
 
   .cx .lv { position: relative; }
   .cx .lbar h3 { display: none; }

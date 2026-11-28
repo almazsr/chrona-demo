@@ -13,7 +13,7 @@
     const next = k => weekday(1, k), prev = k => weekday(-1, k);
     const id = p => C.store.id(p);
     const fx = (title, c, d, h, m, dur, done = false) => S.fixed.push({ id: id('f'), title, cat: c, s: at(d, h, m), e: at(d, h, m) + dur, done, pr: C.DEF_PR });
-    const lk = (title, c, d, h, m, dur, done, extra = {}) => S.locked.push(Object.assign({ id: id('l'), title, cat: c, s: at(d, h, m), e: at(d, h, m) + dur, done, pr: C.DEF_PR, dl: null, net: null, part: null, unmet: null }, extra));
+    const lk = (title, c, d, h, m, dur, done, extra = {}) => S.locked.push(Object.assign({ id: id('l'), title, cat: c, s: at(d, h, m), e: at(d, h, m) + dur, done, pr: C.DEF_PR, dl: null, net: null, part: null }, extra));
     const tk = (title, c, dur, pr, extra = {}) => S.tasks.push(Object.assign({ id: id('t'), title, cat: c, dur, pr, net: null, dl: null, order: ++S.seq }, extra));
 
     // past: meetings done; flexible work partly done, the rest waits for review
@@ -23,7 +23,7 @@
     lk('Pay bills', F, prev(4), 19, 0, 30, true);
     lk('Blog draft', SH, prev(5), 19, 0, 120, true, { part: '1/2' });
     lk('Blog draft', SH, prev(3), 19, 0, 120, false, { part: '2/2' });
-    lk('Weekly report', W, prev(2), 14, 0, 120, false, { pr: 2, dl: at(prev(2), 12), unmet: [`Finishes after its deadline (${C.fmtWhen(at(prev(2), 12))})`] });
+    lk('Weekly report', W, prev(2), 14, 0, 120, false, { pr: 2, dl: at(prev(2), 12) });
     lk('Call grandma', F, prev(2), 18, 30, 30, false, { pr: 2 });
     lk('Budget draft', W, prev(1), 14, 0, 120, false);
     lk('Landing page draft', SH, prev(1), 18, 0, 180, true);

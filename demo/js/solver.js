@@ -25,10 +25,10 @@
   // one list of everything the screens show
   function items() {
     const out = [];
-    for (const b of S.fixed) out.push({ key: b.id, ref: b, kind: 'fixed', s: b.s, e: b.e, title: b.title, cat: b.cat, done: !!b.done, part: null, unmet: null, pr: b.pr ?? C.DEF_PR, dl: null, net: null });
-    for (const b of S.locked) out.push({ key: b.id, ref: b, kind: 'flex', s: b.s, e: b.e, title: b.title, cat: b.cat, done: !!b.done, part: b.part || null, unmet: b.unmet || null, pr: b.pr ?? C.DEF_PR, dl: b.dl ?? null, net: b.net ?? null });
-    for (const t of S.tasks) { const p = S.placement[t.id]; if (!p) continue; p.pieces.forEach(([s, e], j) => out.push({ key: p.keys[j], ref: t, kind: 'flex', s, e, title: t.title, cat: t.cat, done: false, part: p.labels ? p.labels[j] : null, unmet: p.unmet, pr: t.pr, dl: t.dl, net: t.net })); }
-    for (const b of C.series.blocks()) out.push({ key: b.id, ref: b.ref, kind: 'fixed', s: b.s, e: b.e, title: b.title, cat: b.cat, done: b.done, part: null, unmet: null, occ: { sid: b.sid, day: b.day }, pr: b.pr ?? C.DEF_PR, dl: null, net: null });
+    for (const b of S.fixed) out.push({ key: b.id, ref: b, kind: 'fixed', s: b.s, e: b.e, title: b.title, cat: b.cat, done: !!b.done, part: null, pr: b.pr ?? C.DEF_PR, dl: null, net: null });
+    for (const b of S.locked) out.push({ key: b.id, ref: b, kind: 'flex', s: b.s, e: b.e, title: b.title, cat: b.cat, done: !!b.done, part: b.part || null, pr: b.pr ?? C.DEF_PR, dl: b.dl ?? null, net: b.net ?? null });
+    for (const t of S.tasks) { const p = S.placement[t.id]; if (!p) continue; p.pieces.forEach(([s, e], j) => out.push({ key: p.keys[j], ref: t, kind: 'flex', s, e, title: t.title, cat: t.cat, done: false, part: p.labels ? p.labels[j] : null, pr: t.pr, dl: t.dl, net: t.net })); }
+    for (const b of C.series.blocks()) out.push({ key: b.id, ref: b.ref, kind: 'fixed', s: b.s, e: b.e, title: b.title, cat: b.cat, done: b.done, part: null, occ: { sid: b.sid, day: b.day }, pr: b.pr ?? C.DEF_PR, dl: null, net: null });
     return out;
   }
 
@@ -39,7 +39,7 @@
       const p = S.placement[t.id]; if (!p) continue;
       for (let j = p.pieces.length - 1; j >= 0; j--) {
         const [s, e] = p.pieces[j]; if (s > now) continue;
-        S.locked.push({ id: p.keys[j], title: t.title, cat: t.cat, s, e, done: false, part: p.labels ? p.labels[j] : null, pr: t.pr, dl: t.dl, net: t.net, unmet: p.unmet && p.unmet.length ? [...p.unmet] : null });
+        S.locked.push({ id: p.keys[j], title: t.title, cat: t.cat, s, e, done: false, part: p.labels ? p.labels[j] : null, pr: t.pr, dl: t.dl, net: t.net });
         p.pieces.splice(j, 1); p.keys.splice(j, 1); if (p.labels) p.labels.splice(j, 1);
         t.dur -= e - s; n++;
       }
@@ -48,19 +48,22 @@
     return n;
   }
 
+  // tasks the last adjust() could not place within their constraints: task id -> why, for a message
+  let failed = new Map();
+
   // Design doc "Solver stand-in": re-plan all flexible future work; returns how many tasks moved
   function adjust() {
     const H = horizon(), now = Math.ceil(C.clock.now / 15) * 15, before = S.placement;
     const occ = [...S.fixed, ...S.locked].filter(b => !isTbd(b)).map(b => [b.s, b.e]).concat(C.series.blocks().filter(b => !isTbd(b)).map(b => [b.s, b.e]));
     const order = S.tasks.filter(t => !isTbd(t)).map((t, i) => ({ t, i }))
       .sort((x, y) => x.t.pr - y.t.pr || (x.t.dl ?? Infinity) - (y.t.dl ?? Infinity) || (x.t.order ?? x.i) - (y.t.order ?? y.i)).map(x => x.t);
-    const res = {}, used = new Set([...S.fixed, ...S.locked].map(b => String(b.id)));
+    const res = {}, used = new Set([...S.fixed, ...S.locked].map(b => String(b.id))), fail = new Map();
     for (const t of order) {
       const old = before[t.id], keep = old ? old.pieces.filter(([s]) => s >= H) : [];
       const need = t.dur - keep.reduce((a, [s, e]) => a + e - s, 0);
-      let pieces = [], unmet = [];
+      let pieces = [];
       const cat = C.store.cat(t.cat);
-      if (need > 0 && (!cat || !cat.spaces.length)) unmet.push('Its category has no time spaces');
+      if (need > 0 && (!cat || !cat.spaces.length)) fail.set(t.id, 'has no time spaces in its category');
       else if (need > 0) {
         const from = Math.max(now, t.net ?? -Infinity);
         // work that may not start before the plan-ahead period ends is placed right after its start, without warnings
@@ -68,23 +71,45 @@
         const free = to => subtract(spaceOf(t.cat, from, to), norm(occ));
         let pc = contiguous(free(until), need);
         if (!pc && S.settings.split) { const r = fill(free(until), need); if (!r.rem) pc = r.pieces; }
+        // Design doc "Solver stand-in": a save that leads here is rejected; a settings change still places it as close as possible
         if (!pc) {
-          if (S.settings.split) { const r = fill(free(end), need); pc = r.pieces; if (r.rem) unmet.push(`Only ${fmtDur(need - r.rem)} of ${fmtDur(need)} fits in its time spaces within the plan-ahead period`); }
-          else { pc = contiguous(free(end), need) || []; if (!pc.length) unmet.push(`No free ${fmtDur(need)} in one piece within the plan-ahead period`); }
-          if (t.dl != null && pc.some(([, e]) => e > t.dl)) unmet.unshift(`Finishes after its deadline (${fmtWhen(t.dl)})`);
+          const fits = ivs => S.settings.split ? !fill(ivs, need).rem : !!contiguous(ivs, need);
+          fail.set(t.id, t.dl != null && t.dl < end && fits(free(end)) ? `doesn\u2019t finish by its deadline (${fmtWhen(t.dl)})`
+            : t.net != null && t.net > now && fits(subtract(spaceOf(t.cat, now, until), norm(occ))) ? `doesn\u2019t fit after its \u201cNot earlier than\u201d (${fmtWhen(t.net)})`
+            : S.settings.split ? `doesn\u2019t fit: its time spaces have less than ${fmtDur(need)} free in the plan-ahead period`
+            : `has no free ${fmtDur(need)} in one piece in the plan-ahead period`);
+          pc = S.settings.split ? fill(free(end), need).pieces : contiguous(free(end), need) || [];
         }
         pieces = pc;
       }
       pieces = [...pieces, ...keep].sort((a, b) => a[0] - b[0]);
       for (const p of pieces) occ.push(p);
-      res[t.id] = { pieces, unmet, keys: pieces.map((_, j) => { let k = `${t.id}-${j}`, n = 0; while (used.has(k)) k = `${t.id}-${j}x${++n}`; used.add(k); return k; }), labels: pieces.length > 1 ? pieces.map((_, j) => `${j + 1}/${pieces.length}`) : null };
+      res[t.id] = { pieces, keys: pieces.map((_, j) => { let k = `${t.id}-${j}`, n = 0; while (used.has(k)) k = `${t.id}-${j}x${++n}`; used.add(k); return k; }), labels: pieces.length > 1 ? pieces.map((_, j) => `${j + 1}/${pieces.length}`) : null };
     }
     for (const t of S.tasks) if (isTbd(t) && before[t.id]) res[t.id] = before[t.id];
     let moved = 0; for (const id in res) if (before[id] && JSON.stringify(before[id].pieces) !== JSON.stringify(res[id].pieces)) moved++;
-    S.placement = res;
+    S.placement = res; failed = fail;
     return moved;
   }
   function replan() { freeze(); const moved = adjust(); C.store.save(); return moved; }
+
+  // scheduling-engine.feature "Reject saving work that cannot be fully scheduled": a change is kept only if
+  // no flexible work that fit in the last saved schedule stops fitting. Work that already didn't fit
+  // (after a settings change or as time passed) doesn't block other saves.
+  function check() {
+    const cur = C.store.snapshot();
+    C.store.restore(C.store.lastSaved()); freeze(); adjust(); const base = failed;
+    C.store.restore(cur); freeze(); adjust(); const after = failed;
+    C.store.restore(cur);
+    for (const [id, why] of after) if (!base.has(id)) { const t = S.tasks.find(x => x.id === id); return `Can\u2019t save: \u201c${t ? t.title : 'A time block'}\u201d ${why}. Try another category, more hours in its time spaces, or a longer plan-ahead period.`; }
+    return null;
+  }
+  // re-plan after a change, or go back to the last saved schedule and say why (text: plain, msg: HTML)
+  function commit() {
+    const why = check();
+    if (why) { C.store.restore(C.store.lastSaved()); return { ok: false, text: why, msg: C.esc(why) }; }
+    return { ok: true, moved: replan() };
+  }
 
   // review queue: not done, ended before now, within max review period; newest first
   function reviewFrom() {
@@ -111,5 +136,5 @@
     replan();
   }
 
-  C.solver = { items, freeze, adjust, replan, horizon, spaceOf, reviewFrom, reviewQueue, fixCategory, unfixCategory, MIN_PIECE };
+  C.solver = { items, freeze, adjust, replan, check, commit, horizon, spaceOf, reviewFrom, reviewQueue, fixCategory, unfixCategory, MIN_PIECE };
 })(window.Chrona = window.Chrona || {});

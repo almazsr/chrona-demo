@@ -140,7 +140,7 @@
     pop.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closeFPop(); ti.focus(); } if (e.key === 'Escape') { e.stopPropagation(); closeFPop(); } });
     pop.addEventListener('click', e => {
       e.stopPropagation();
-      const sc = e.target.closest('[data-scope]'); if (sc) { const d = pendingSave; closeFPop(); pendingSave = null; if (d) opts.onSave(d, sc.dataset.scope); return; }
+      const sc = e.target.closest('[data-scope]'); if (sc) { const d = pendingSave; closeFPop(); pendingSave = null; if (d) rejected(opts.onSave(d, sc.dataset.scope)); return; }
       const rp = e.target.closest('[data-rep]');
       if (rp) { const k = rp.dataset.rep, old = curRep(); setRep({ freq: k, days: k === 'custom' ? (old && old.days && old.freq === 'custom' ? old.days : [dow(repBase())]) : null, every: k === 'custom' ? (old && old.every) || 1 : undefined, ends: old ? old.ends : { type: 'never' } }); openFPop('rep'); return; }
       const dt = e.target.closest('[data-day]'); if (dt) { const r = curRep(); const d = +dt.dataset.day; r.days = r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d].sort(); setRep(r); openFPop('rep'); return; }
@@ -214,8 +214,10 @@
       if (st.errs.size) { st.msg = msgs[0]; st.msgKind = 'bad'; renderAi(); return; }
       const data = { title, cat: eff('cat'), dur: d, pr: eff('pr'), fixed: fx, start: fx ? start : null, net, dl, rep: rp ? { ...rp, ends: rp.ends || { type: 'never' } } : null };
       if (opts.occ) { pendingSave = data; openFPop('scope'); return; }
-      opts.onSave(data);
+      rejected(opts.onSave(data));
     }
+    // scheduling-engine.feature: a rejected save keeps the form open with the entered values
+    function rejected(why) { if (typeof why !== 'string') return; st.msg = why; st.msgKind = 'bad'; renderAi(); }
     reparse(); renderAi(); syncMirror();
     setTimeout(() => { ti.focus(); ti.setSelectionRange(ti.value.length, ti.value.length); syncMirror(); }, 30);
   }

@@ -51,7 +51,6 @@ html, body { margin:0; height:100%; background:#f4f6f9; }
 .cx .pop .row .k { width:18px; display:inline-flex; justify-content:center; color:#8a96a6; }
 .cx .pop .acts { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
 .cx .pop .x { position:absolute; top:8px; right:8px; width:22px; height:22px; font-size:12px; }
-.cx .wlist { color:#b4232a; margin:4px 0 0 0; padding-left:16px; }
 .cx .cmenu { position:absolute; z-index:60; background:#fff; border:1px solid #e3e8ef; border-radius:10px; box-shadow:0 12px 32px rgba(30,60,110,.22); padding:5px; width:210px; }
 .cx .cmenu[hidden] { display:none; }
 .cx .ci { position:relative; display:flex; align-items:center; gap:9px; padding:7px 9px; border-radius:7px; cursor:pointer; color:#1d2633; }
