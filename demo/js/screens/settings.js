@@ -9,7 +9,7 @@
   const EXAMPLES = { work: 'Prepare report', meetings: 'Team sync', family: 'Dinner with kids', 'side hustle': 'Landing page', gym: 'Workout', selfcare: 'Meditation', other: 'Errands' };
   const EXAMPLE_TIMES = ['Mon 10:00\u201312:00', 'Tue 09:30\u201310:00', 'Wed 19:00\u201320:00', 'Sat 10:00\u201313:00', 'Thu 18:00\u201319:00'];
   const SLIDERS = {
-    planAhead: { opts: HORIZON, get: s => s.planAhead, set: (s, v) => { s.planAhead = v; }, replan: true },
+    planAhead: { opts: HORIZON, get: s => s.planAhead, set: (s, v) => { s.planAhead = v; } },
     period: { opts: REVIEW_P, get: s => s.review.period, set: (s, v) => { s.review.period = v; } },
     freq: { opts: FREQ, get: s => s.review.freq, set: (s, v) => { s.review.freq = v; } },
   };
@@ -19,14 +19,15 @@
   let root = null, main = null, fixOpen = false, popFor = null, navLock = null;
 
   // ---------- save + feedback ----------
-  function commit(msg, replan) {
-    if (replan && C.solver) { try { C.solver.replan(); } catch (e) { console.error(e); } }
+  // scheduling-engine.feature "Save schedule settings without adjusting schedule": settings are saved and
+  // take effect at the next schedule adjustment; nothing moves now
+  function commit(msg) {
     C.store.save();
     if (msg) C.ui.toast('\u2713 ' + esc(msg), 2400);
     C.refresh();
   }
-  const catOpts = () => ({ onSave: (cat, info) => commit(info.isNew ? 'Category added' : 'Category updated', !info.isNew && info.spacesChanged) });
-  const spaceOpts = () => ({ onSave: (sp, info) => commit(info.isNew ? 'Time space added' : 'Time space updated', info.isNew || info.rangesChanged || info.linksChanged) });
+  const catOpts = () => ({ onSave: (cat, info) => commit(info.isNew ? 'Category added' : 'Category updated') });
+  const spaceOpts = () => ({ onSave: (sp, info) => commit(info.isNew ? 'Time space added' : 'Time space updated') });
 
   // ---------- sections ----------
   const sugHtml = (list, a) => (list.length ? `<span class="st-sugs"><span class="muted">Suggestions:</span>${list.map(n => `<span class="st-sug" data-a="${a}" data-n="${esc(n)}">+ ${esc(n)}</span>`).join('')}</span>` : '');
@@ -153,15 +154,15 @@
     else if (a === 'addts') C.sc.newSpace(spaceOpts());
     else if (a === 'sugts') { if (C.sc.addPresetSpace(t.dataset.n)) commit(`Added \u201c${t.dataset.n}\u201d`); }
     else if (a === 'sugcat') { const r = C.sc.addPresetCat(t.dataset.n); if (r.values) C.sc.newCat(catOpts(), r.values); else if (r.cat) commit(`Added \u201c${r.cat.name}\u201d`); }
-    else if (a === 'split') { s.split = !s.split; commit('Saved', true); }
+    else if (a === 'split') { s.split = !s.split; commit('Saved'); }
     else if (a === 'remind') { s.review.remind = !s.review.remind; commit('Saved'); }
     else if (a === 'fixadd') { fixOpen = !fixOpen; renderAdj(); }
     else if (a === 'fixpick' || a === 'fixrm') {
       const c = C.store.cat(id); if (!c) return;
       const fix = a === 'fixpick';
+      // category.feature: only time blocks created or edited afterwards follow the new flag
       c.fixed = fix; fixOpen = false;
-      try { if (C.solver) C.solver[fix ? 'fixCategory' : 'unfixCategory'](c.id); } catch (err) { console.error(err); }
-      commit(fix ? `\u201c${c.name}\u201d is now fixed` : `\u201c${c.name}\u201d is flexible again`, true);
+      commit(fix ? `\u201c${c.name}\u201d is now fixed for new time blocks` : `\u201c${c.name}\u201d is flexible for new time blocks`);
     }
   }
   function onInput(e) {
@@ -177,7 +178,7 @@
     const d = SLIDERS[k], v = d.opts[+t.value][0];
     if (d.get(s) === v) return;
     d.set(s, v);
-    commit('Saved', !!d.replan);
+    commit('Saved');
   }
 
   C.screen('settings', {

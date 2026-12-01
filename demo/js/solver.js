@@ -91,17 +91,27 @@
     S.placement = res; failed = fail;
     return moved;
   }
-  function replan() { freeze(); const moved = adjust(); C.store.save(); return moved; }
+  // settings the last schedule adjustment used; settings saved later take effect at the next adjustment
+  const configOf = () => ({ planAhead: S.settings.planAhead, split: S.settings.split, spaces: S.spaces.map(sp => ({ id: sp.id, ranges: sp.ranges })), links: Object.fromEntries(S.cats.map(c => [c.id, c.spaces])) });
+  function useConfig(cfg) {
+    S.settings.planAhead = cfg.planAhead; S.settings.split = cfg.split;
+    for (const sp of S.spaces) { const was = cfg.spaces.find(x => x.id === sp.id); if (was) sp.ranges = JSON.parse(JSON.stringify(was.ranges)); }
+    for (const sp of cfg.spaces) if (!S.spaces.some(x => x.id === sp.id)) S.spaces.push(JSON.parse(JSON.stringify(sp)));
+    for (const c of S.cats) if (cfg.links[c.id]) c.spaces = [...cfg.links[c.id]];
+  }
+  const settingsChanged = () => !!S.applied && JSON.stringify(S.applied) !== JSON.stringify(configOf());
+  function replan() { freeze(); const moved = adjust(); S.applied = configOf(); C.store.save(); return moved; }
 
-  // scheduling-engine.feature "Reject saving work that cannot be fully scheduled": a change is kept only if
-  // no flexible work that fit in the last saved schedule stops fitting. Work that already didn't fit
-  // (after a settings change or as time passed) doesn't block other saves.
+  // scheduling-engine.feature "Reject saving work that cannot be fully scheduled" and "Apply changed settings at
+  // the next schedule adjustment": a change is kept only if no flexible work that fit in the last saved schedule,
+  // with the settings of the last adjustment, stops fitting now with the current settings. Work that already
+  // didn't fit, because time passed, doesn't block other saves.
   function check() {
-    const cur = C.store.snapshot();
-    C.store.restore(C.store.lastSaved()); freeze(); adjust(); const base = failed;
+    const cur = C.store.snapshot(), changed = settingsChanged();
+    C.store.restore(C.store.lastSaved()); if (S.applied) useConfig(S.applied); freeze(); adjust(); const base = failed;
     C.store.restore(cur); freeze(); adjust(); const after = failed;
     C.store.restore(cur);
-    for (const [id, why] of after) if (!base.has(id)) { const t = S.tasks.find(x => x.id === id); return `Can\u2019t save: \u201c${t ? t.title : 'A time block'}\u201d ${why}. Try another category, more hours in its time spaces, or a longer plan-ahead period.`; }
+    for (const [id, why] of after) if (!base.has(id)) { const t = S.tasks.find(x => x.id === id); return `Can\u2019t save: \u201c${t ? t.title : 'A time block'}\u201d ${why}${changed ? ' with the changed settings' : ''}. Try another category, more hours in its time spaces, or a longer plan-ahead period.`; }
     return null;
   }
   // re-plan after a change, or go back to the last saved schedule and say why (text: plain, msg: HTML)
@@ -118,23 +128,6 @@
   }
   const reviewQueue = () => { const from = reviewFrom(), now = C.clock.now; return items().filter(it => !it.done && it.e <= now && it.s >= from && !isTbd(it)).sort((a, b) => b.s - a.s); };
 
-  // glossary: Fixed category — its time blocks are fixed where they are now
-  function fixCategory(catId) {
-    freeze();
-    for (const t of S.tasks.filter(x => x.cat === catId)) {
-      const p = S.placement[t.id];
-      if (p) p.pieces.forEach(([s, e]) => S.fixed.push({ id: C.store.id('f'), title: t.title, cat: t.cat, s, e, done: false, pr: t.pr, byCat: true }));
-      delete S.placement[t.id];
-    }
-    S.tasks = S.tasks.filter(x => x.cat !== catId);
-    adjust(); C.store.save();
-  }
-  function unfixCategory(catId) {
-    const now = C.clock.now, back = S.fixed.filter(b => b.byCat && b.cat === catId && b.s > now && !b.done);
-    S.fixed = S.fixed.filter(b => !back.includes(b));
-    for (const b of back) S.tasks.push({ id: C.store.id('t'), title: b.title, cat: b.cat, dur: b.e - b.s, pr: b.pr ?? C.DEF_PR, net: null, dl: null, order: ++S.seq });
-    replan();
-  }
 
-  C.solver = { items, freeze, adjust, replan, check, commit, horizon, spaceOf, reviewFrom, reviewQueue, fixCategory, unfixCategory, MIN_PIECE };
+  C.solver = { items, freeze, adjust, replan, check, commit, horizon, spaceOf, reviewFrom, reviewQueue, MIN_PIECE };
 })(window.Chrona = window.Chrona || {});
