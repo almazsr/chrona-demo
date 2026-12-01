@@ -1,7 +1,7 @@
 /* Chrona landing. Plain CSS, no build step.
    Uses the demo's visual language so the landing and the demo read as one product:
    system font, primary #4a9ee8, brand mark #8ec5f5, light grey surfaces, calendar blocks with a
-   tinted fill and a coloured left edge, a lock on fixed blocks, red ring and "!" for unmet constraints.
+   tinted fill and a coloured left edge, and a lock on fixed blocks.
    Token values are copied from demo/css/base.css, setup.css and calendar.css. */
 
 :root {
@@ -19,8 +19,6 @@
   --primary-dark: #2b7de9;
   --link: #1d6fb8;
   --mark: #8ec5f5;
-  --red: #e5484d;
-  --red-ink: #b4232a;
 
   /* category colours, as in the demo's sign-in week preview */
   --work-bg: #bfe0fb;   --work-edge: #4a9ee8;
