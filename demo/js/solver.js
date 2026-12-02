@@ -106,7 +106,15 @@
     for (const c of S.cats) if (cfg.links[c.id]) c.spaces = [...cfg.links[c.id]];
   }
   const settingsChanged = () => !!S.applied && JSON.stringify(S.applied) !== JSON.stringify(configOf());
-  function replan() { freeze(); const moved = adjust(); S.applied = configOf(); C.store.save(); return moved; }
+  // other modules (early access counts re-plans) subscribe here instead of wrapping a function:
+  // commit() calls replan() directly, so a wrapped C.solver.replan never sees saves (ALM-129)
+  const replanned = [];
+  const onReplan = fn => { replanned.push(fn); };
+  function replan() {
+    freeze(); const moved = adjust(); S.applied = configOf(); C.store.save();
+    replanned.forEach(fn => { try { fn(moved); } catch (e) { console.error(e); } });
+    return moved;
+  }
 
   // scheduling-engine.feature "Reject saving work that cannot be fully scheduled" and "Apply changed settings at
   // the next schedule adjustment": a change is kept only if no flexible work that fit in the last saved schedule,
@@ -135,5 +143,5 @@
   const reviewQueue = () => { const from = reviewFrom(), now = C.clock.now; return items().filter(it => !it.done && it.e <= now && it.s >= from && !isTbd(it)).sort((a, b) => b.s - a.s); };
 
 
-  C.solver = { items, freeze, adjust, replan, check, commit, horizon, spaceOf, reviewFrom, reviewQueue, MIN_PIECE };
+  C.solver = { items, freeze, adjust, replan, onReplan, check, commit, horizon, spaceOf, reviewFrom, reviewQueue, MIN_PIECE };
 })(window.Chrona = window.Chrona || {});

@@ -175,13 +175,11 @@
     st.actions = (st.actions || 0) + 1; save();
     check();
   });
-  if (C.solver && C.solver.replan) {
-    var replan = C.solver.replan;
-    C.solver.replan = function () {
-      var r = replan.apply(this, arguments);
+  // every successful schedule adjustment, whichever screen or action saved it (ALM-129)
+  if (C.solver && C.solver.onReplan) {
+    C.solver.onReplan(function () {
       if (eligible() && byUser()) { st.replans = (st.replans || 0) + 1; save(); check(); }
-      return r;
-    };
+    });
   }
   // fallback: 3 minutes of active use (the tab is visible and the visitor did something in the last 30 s)
   setInterval(function () {
