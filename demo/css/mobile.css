@@ -57,8 +57,10 @@
   .cx .bar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
   .cx .wtitle { min-width: 0; }
   .cx .quick { flex: 1 1 160px; }
+  /* calendar-interaction.feature "Display compact time block cards in the mobile calendar": no lock or repeat
+     icons on cards; fixed blocks get an outline instead. Checked by scripts/check-demo.js. */
   .cx .scr-calendar .blk .lk,
-  .cx .scr-calendar .blk .rp,
+  .cx .scr-calendar .blk .rp { display: none; }
   .cx .scr-calendar .grid { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   /* outline is drawn on the border box, so it also covers the category stripe on the left */
   .cx .scr-calendar .blk.fixed { outline: 1.5px solid #49515e; outline-offset: -1.5px; }

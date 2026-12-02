@@ -99,7 +99,10 @@
     A().closeAll();
     const res = C.solver.commit(), moved = res.moved;
     if (!res.ok) { C.view.focusRef = null; render(); if (!quiet) C.ui.toast(res.msg, 9000); return res; }
+    const host = root;
     setTimeout(() => {
+      // the user may have left the review meanwhile: the change is saved, the next screen shows it
+      if (!host || !host.isConnected || root !== host) return;
       render();
       if (after) after(moved); else C.ui.toast(`${msg ? msg + ' \u00b7 ' : ''}Schedule adjusted${moved ? ` \u00b7 ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}`, 4500);
     }, 400);

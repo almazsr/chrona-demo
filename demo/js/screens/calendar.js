@@ -56,10 +56,13 @@
     A().closeAll();
     const res = C.solver.commit(), moved = res.moved;
     if (!res.ok) { C.view.focusRef = null; render(); if (!quiet) C.ui.toast(res.msg, 9000); return res; }
-    $('#cx-progress', root).classList.add('on');
-    $('#cx-progress', root).title = 'Adjusting schedule\u2026';
+    const progress = $('#cx-progress', root);
+    progress.classList.add('on');
+    progress.title = 'Adjusting schedule\u2026';
     setTimeout(() => {
-      renderAnimated(); $('#cx-progress', root).classList.remove('on');
+      // the user may have left the calendar meanwhile: the change is saved, the next screen shows it
+      if (!progress.isConnected) return;
+      renderAnimated(); progress.classList.remove('on');
       if (after) after(moved); else C.ui.toast(`${msg ? msg + ' \u00b7 ' : ''}Schedule adjusted${moved ? ` \u00b7 ${moved} time block${moved > 1 ? 's' : ''} moved` : ''}`);
     }, 700);
     return res;
