@@ -12,8 +12,14 @@
   .cx .avi.set { display: block; }
   .cx .toast { white-space: normal; max-width: calc(100% - 24px); }
   .cx .pop { max-width: calc(100% - 12px); max-height: calc(100% - 12px); overflow: auto; }
-  .cx .cmenu { max-width: calc(100% - 12px); }
-  .cx .sub, .cx .sub.left { left: 0; right: auto; top: calc(100% + 4px); width: 100%; }
+  /* Actions menu: a submenu (Partially Done, Postpone) opens inside the menu, below its item, and pushes
+     the following items down. Floating it over them let later items paint on top of it (ALM-123). */
+  .cx .cmenu { max-width: calc(100% - 12px); max-height: calc(100% - 12px); overflow-y: auto; overscroll-behavior: contain; }
+  .cx .ci[data-parent] { flex-wrap: wrap; }
+  .cx .ci[data-parent].open,
+  .cx .ci[data-parent].open:hover { background: #f1f4f8; }
+  .cx .sub, .cx .sub.left,
+  .cx .cmenu .sub { position: static; flex-basis: 100%; width: auto; margin: 6px -4px -3px; padding: 4px; border: 0; border-radius: 7px; box-shadow: none; background: #fff; }
   .cx .ci:not(.dis):hover > .sub { display: none; }
   .cx .ci.open > .sub,
   .cx .ci.open:hover > .sub { display: block; }

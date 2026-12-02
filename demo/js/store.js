@@ -10,7 +10,7 @@
       v: VERSION,
       seq: 100,
       session: { signedIn: false, setupDone: false, step: 'spaces', chat: [], draft: null },
-      settings: { planAhead: '2w', split: true, tz, review: { period: 'month', remind: true, freq: 'day', lastReminder: null } },
+      settings: { planAhead: '2w', split: true, focused: false, tz, review: { period: 'month', remind: true, freq: 'day', lastReminder: null } },
       spaces: [],
       cats: [],
       tasks: [],

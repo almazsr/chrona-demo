@@ -83,6 +83,14 @@
     } catch (e) { return tz; }
   }
 
+  // settings.feature "Choose planning style": the UI name of "Prefer focused work", as on the landing page
+  const STYLES = [['deadlines', 'Deadlines first', 'Most important work goes first and takes the earliest free time, in pieces if needed. Best for managers.'],
+    ['focus', 'Focus first', 'Keeps a task in one piece when a later free slot fits it, even if less important tasks go first. Best for engineers.']];
+  function styleSet(s) {
+    const cur = s.focused ? 'focus' : 'deadlines', hint = STYLES.find(x => x[0] === cur)[2];
+    return `<div class="st-set${s.split ? '' : ' dis'}"><div><b>Planning style</b><div class="muted">${s.split ? esc(hint) : 'Turn on \u201cSplit long tasks\u201d to choose. Without splitting every task stays in one piece.'}</div></div>
+        <span class="st-seg" role="group" aria-label="Planning style">${STYLES.map(([v, label]) => `<button type="button" data-a="style" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}"${s.split ? '' : ' disabled'}>${label}</button>`).join('')}</span></div>`;
+  }
   function renderAdj() {
     const s = st().settings, cats = st().cats, fx = cats.filter(c => c.fixed), free = cats.filter(c => !c.fixed);
     const tzs = [...new Set([s.tz, ...TZS].filter(Boolean))];
@@ -93,6 +101,7 @@
         <div class="st-fixlist">${fx.map(c => `<span class="st-fx"><i style="background:${esc(c.color)}"></i>${esc(c.name)}<span class="st-x" data-a="fixrm" data-id="${esc(c.id)}" title="Make flexible">\u2212</span></span>`).join('') || '<span class="muted">None, so all categories are flexible.</span>'}
           ${free.length ? `<span class="st-ib" data-a="fixadd" title="Add fixed category">+</span>${fixOpen ? free.map(c => `<span class="st-opt" data-a="fixpick" data-id="${esc(c.id)}"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span>`).join('') : ''}` : ''}</div></div>
       <div class="st-set"><div><b>Split long tasks</b><div class="muted">Chrona may split a task into pieces of at least 30 minutes to fit free time</div></div><span class="st-tg${s.split ? ' on' : ''}" data-a="split" role="switch" aria-checked="${!!s.split}"></span></div>
+      ${styleSet(s)}
       <div class="st-set"><div><b>Time zone</b><div class="muted">Used by the calendar, the list, and scheduling</div></div>
         <select class="st-sel" data-tz="1">${tzs.map(z => `<option value="${esc(z)}"${z === s.tz ? ' selected' : ''}>${esc(tzLabel(z))}</option>`).join('')}</select></div>`;
   }
@@ -155,6 +164,7 @@
     else if (a === 'sugts') { if (C.sc.addPresetSpace(t.dataset.n)) commit(`Added \u201c${t.dataset.n}\u201d`); }
     else if (a === 'sugcat') { const r = C.sc.addPresetCat(t.dataset.n); if (r.values) C.sc.newCat(catOpts(), r.values); else if (r.cat) commit(`Added \u201c${r.cat.name}\u201d`); }
     else if (a === 'split') { s.split = !s.split; commit('Saved'); }
+    else if (a === 'style') { if (!s.split || t.disabled) return; const f = t.dataset.v === 'focus'; if (!!s.focused === f) return; s.focused = f; commit(f ? 'Focus first' : 'Deadlines first'); }
     else if (a === 'remind') { s.review.remind = !s.review.remind; commit('Saved'); }
     else if (a === 'fixadd') { fixOpen = !fixOpen; renderAdj(); }
     else if (a === 'fixpick' || a === 'fixrm') {

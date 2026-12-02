@@ -69,8 +69,14 @@
         // work that may not start before the plan-ahead period ends is placed right after its start, without warnings
         const end = from >= H ? from + 31 * C.D : H, until = Math.min(t.dl ?? end, end);
         const free = to => subtract(spaceOf(t.cat, from, to), norm(occ));
-        let pc = contiguous(free(until), need);
-        if (!pc && S.settings.split) { const r = fill(free(until), need); if (!r.rem) pc = r.pieces; }
+        // glossary: Prefer focused work. Off ("Deadlines first"): the earliest free time, in pieces if needed.
+        // On ("Focus first"): the earliest slot that fits the whole task, then pieces only if none does.
+        let pc = null;
+        if (S.settings.split && !S.settings.focused) { const r = fill(free(until), need); if (!r.rem) pc = r.pieces; }
+        else {
+          pc = contiguous(free(until), need);
+          if (!pc && S.settings.split) { const r = fill(free(until), need); if (!r.rem) pc = r.pieces; }
+        }
         // Design doc "Solver stand-in": a save that leads here is rejected; a settings change still places it as close as possible
         if (!pc) {
           const fits = ivs => S.settings.split ? !fill(ivs, need).rem : !!contiguous(ivs, need);
@@ -92,9 +98,9 @@
     return moved;
   }
   // settings the last schedule adjustment used; settings saved later take effect at the next adjustment
-  const configOf = () => ({ planAhead: S.settings.planAhead, split: S.settings.split, spaces: S.spaces.map(sp => ({ id: sp.id, ranges: sp.ranges })), links: Object.fromEntries(S.cats.map(c => [c.id, c.spaces])) });
+  const configOf = () => ({ planAhead: S.settings.planAhead, split: S.settings.split, focused: !!S.settings.focused, spaces: S.spaces.map(sp => ({ id: sp.id, ranges: sp.ranges })), links: Object.fromEntries(S.cats.map(c => [c.id, c.spaces])) });
   function useConfig(cfg) {
-    S.settings.planAhead = cfg.planAhead; S.settings.split = cfg.split;
+    S.settings.planAhead = cfg.planAhead; S.settings.split = cfg.split; S.settings.focused = !!cfg.focused;
     for (const sp of S.spaces) { const was = cfg.spaces.find(x => x.id === sp.id); if (was) sp.ranges = JSON.parse(JSON.stringify(was.ranges)); }
     for (const sp of cfg.spaces) if (!S.spaces.some(x => x.id === sp.id)) S.spaces.push(JSON.parse(JSON.stringify(sp)));
     for (const c of S.cats) if (cfg.links[c.id]) c.spaces = [...cfg.links[c.id]];

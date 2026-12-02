@@ -60,3 +60,9 @@
 .cx .scr-settings .st-cpop[hidden] { display:none; }
 .cx .scr-settings .st-cpt { font-weight:600; margin-bottom:8px; }
 .cx .scr-settings .st-cpn { margin-top:8px; }
+/* Planning style: the segmented look of the landing page (settings.feature "Choose planning style") */
+.cx .scr-settings .st-seg { display:inline-flex; flex-shrink:0; padding:3px; background:#f4f6f9; border:1px solid #e3e8ef; border-radius:10px; }
+.cx .scr-settings .st-seg button { border:0; background:transparent; padding:6px 12px; border-radius:8px; font:600 12.5px inherit; font-family:inherit; color:#5b6878; cursor:pointer; white-space:nowrap; }
+.cx .scr-settings .st-seg button.on { background:#fff; color:#1d2633; box-shadow:0 1px 3px rgba(30,60,110,.15); }
+.cx .scr-settings .st-seg button:disabled { cursor:not-allowed; }
+.cx .scr-settings .st-set.dis .st-seg { opacity:.5; }

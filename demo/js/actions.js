@@ -66,11 +66,16 @@
     if (stagedClick(cmenu, e)) return;
     const parent = e.target.closest('[data-parent]');
     const a = e.target.closest('[data-act]');
-    if (!a) { if (parent && !parent.classList.contains('dis') && !e.target.closest('.sub')) { cmenu.querySelectorAll('.ci.open').forEach(x => x !== parent && x.classList.remove('open')); parent.classList.toggle('open'); } return; }
+    if (!a) { if (parent && !parent.classList.contains('dis') && !e.target.closest('.sub')) { cmenu.querySelectorAll('.ci.open').forEach(x => x !== parent && x.classList.remove('open')); parent.classList.toggle('open'); keepMenuInView(parent); } return; }
     if (a.classList.contains('dis')) return;
     closeMenu();
     runAction(a.dataset.act, a.dataset.k, a.dataset.v);
   });
+  // on a narrow screen a submenu opens inside the menu and makes it taller: keep the menu inside the app
+  function keepMenuInView(parent) {
+    const r = cmenu.getBoundingClientRect(); C.ui.placeAt(cmenu, r.left, r.top);
+    if (parent.classList.contains('open')) parent.scrollIntoView({ block: 'nearest' });
+  }
   function runAction(act, key, v) {
     const it = byKey(key); if (!it) return;
     if (act === 'done') toggleDone(key);
