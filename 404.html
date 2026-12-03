@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Chrona has moved to chrona.now</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://chrona.now/">
+  <script>
+    // Same path, query and hash on the new site: /chrona-demo/demo/#/calendar -> https://chrona.now/demo/#/calendar
+    var path = location.pathname.replace(/^\/chrona-demo(\/|$)/, '/');
+    location.replace('https://chrona.now' + path + location.search + location.hash);
+  </script>
+  <meta http-equiv="refresh" content="0; url=https://chrona.now/">
+</head>
+<body>
+  <p>Chrona has moved to <a href="https://chrona.now/">chrona.now</a>.</p>
+</body>
+</html>
