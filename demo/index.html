@@ -2,58 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Chrona · demo</title>
-  <link rel="icon" href="img/logo/mark.svg" type="image/svg+xml">
-  <link rel="icon" href="img/logo/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Clickable demo of Chrona, a calendar that schedules your tasks for you.">
-  <link rel="preload" href="fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/setup.css">
-  <link rel="stylesheet" href="css/settings.css">
-  <link rel="stylesheet" href="css/calendar.css">
-  <link rel="stylesheet" href="css/list.css">
-  <link rel="stylesheet" href="css/review.css">
-  <link rel="stylesheet" href="css/tetris.css">
-  <link rel="stylesheet" href="css/mobile.css">
-  <link rel="stylesheet" href="css/early-access.css">
+  <title>Chrona has moved to chrona.now</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://chrona.now/">
+  <script>
+    // Same path, query and hash on the new site: /chrona-demo/demo/#/calendar -> https://chrona.now/demo/#/calendar
+    var path = location.pathname.replace(/^\/chrona-demo(\/|$)/, '/');
+    location.replace('https://chrona.now' + path + location.search + location.hash);
+  </script>
+  <meta http-equiv="refresh" content="0; url=https://chrona.now/">
 </head>
 <body>
-  <div class="cx" id="cx-root" lang="en">
-    <div class="app" id="cx-app">
-      <header class="hdr" id="cx-hdr" hidden></header>
-      <main id="cx-screen"></main>
-      <div class="pop" id="cx-pop" hidden></div>
-      <div class="cmenu" id="cx-cmenu" hidden></div>
-      <div class="toast" id="cx-toast" hidden></div>
-      <div class="overlay" id="cx-ov" hidden></div>
-    </div>
-  </div>
-  <script src="js/core.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/router.js"></script>
-  <script src="js/markers.js"></script>
-  <script src="js/series.js"></script>
-  <script src="js/solver.js"></script>
-  <script src="js/sample.js"></script>
-  <script src="js/datefield.js"></script>
-  <script src="js/autofill.js"></script>
-  <script src="js/form.js"></script>
-  <script src="js/actions.js"></script>
-  <script src="js/spaces-cats.js"></script>
-  <script src="js/tetris.js"></script>
-  <script src="js/tetris-presets.js"></script>
-  <script src="js/screens/signin.js"></script>
-  <script src="js/screens/setup.js"></script>
-  <script src="js/screens/settings.js"></script>
-  <script src="js/screens/calendar.js"></script>
-  <script src="js/screens/list.js"></script>
-  <script src="js/screens/review.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/leads.js"></script>
-  <script src="js/early-access.js"></script>
+  <p>Chrona has moved to <a href="https://chrona.now/">chrona.now</a>.</p>
 </body>
 </html>
